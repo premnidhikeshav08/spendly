@@ -85,7 +85,7 @@ pytest -s
 | `GET/POST /register` | Implemented — sign-up form + account creation |
 | `GET/POST /login` | Implemented — sign-in form + session start |
 | `GET /logout` | Implemented — clears session, redirects to login |
-| `GET /profile` | Stub — Step 4 |
+| `GET /profile` | Implemented — signed-in user's details and own expenses from the database |
 | `GET /expenses/add` | Stub — Step 7 |
 | `GET /expenses/<id>/edit` | Stub — Step 8 |
 | `GET /expenses/<id>/delete` | Stub — Step 9 |

@@ -31,7 +31,7 @@ def session_data(client):
 def test_valid_login_starts_session_and_redirects(client):
     response = login(client)
     assert response.status_code == 302
-    assert response.headers["Location"] == "/"
+    assert response.headers["Location"] == "/profile"
 
     user = db.get_user_by_email("demo@spendly.com")
     assert session_data(client) == {"user_id": user["id"], "user_name": "Demo User"}
@@ -109,14 +109,14 @@ def test_signed_in_user_is_redirected_from_auth_pages(client, path):
     login(client)
     response = client.get(path)
     assert response.status_code == 302
-    assert response.headers["Location"] == "/"
+    assert response.headers["Location"] == "/profile"
 
 
 def test_signed_in_user_cannot_register(client):
     login(client)
     response = register(client)
     assert response.status_code == 302
-    assert response.headers["Location"] == "/"
+    assert response.headers["Location"] == "/profile"
     assert db.get_user_by_email("asha@example.com") is None
 
 
@@ -142,7 +142,6 @@ def test_logout_when_signed_out_redirects_to_login(client):
 
 def test_later_steps_are_still_stubs(client):
     login(client)
-    assert "coming in Step 4" in client.get("/profile").get_data(as_text=True)
     assert "coming in Step 7" in client.get("/expenses/add").get_data(as_text=True)
     assert "coming in Step 8" in client.get("/expenses/1/edit").get_data(as_text=True)
     assert "coming in Step 9" in client.get("/expenses/1/delete").get_data(as_text=True)

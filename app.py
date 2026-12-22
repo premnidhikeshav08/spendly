@@ -1,10 +1,21 @@
 import os
+import re
 import sqlite3
+from datetime import date
 
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
-from database.db import create_user, get_db, get_user_by_email, init_db, seed_db
+from database.db import (
+    create_user,
+    get_category_totals,
+    get_db,
+    get_expenses_by_user,
+    get_user_by_email,
+    get_user_by_id,
+    init_db,
+    seed_db,
+)
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-change-me")
@@ -35,6 +46,36 @@ def authenticate(email, password):
     return None
 
 
+def get_initials(name):
+    words = name.split()
+    initials = [word[0] for word in words[:1] + words[1:][-1:]]
+    return "".join(initials).upper()
+
+
+def format_member_since(created_at):
+    return date.fromisoformat(created_at[:10]).strftime("%B %Y")
+
+
+def build_stats(transactions, categories):
+    return {
+        "total_spent": sum(row["total"] for row in categories),
+        "transaction_count": len(transactions),
+        "top_category": categories[0]["category"] if categories else "—",
+    }
+
+
+@app.template_filter("inr")
+def format_inr(amount):
+    # Indian grouping: the last three digits, then pairs (1,23,456.50).
+    grouped = re.sub(r"(?<=\d)(?=(?:\d\d)*\d{3}\.)", ",", f"{amount:.2f}")
+    return f"₹{grouped}"
+
+
+@app.template_filter("short_date")
+def format_short_date(value):
+    return date.fromisoformat(value).strftime("%d %b %Y")
+
+
 # ------------------------------------------------------------------ #
 # Routes                                                              #
 # ------------------------------------------------------------------ #
@@ -47,7 +88,7 @@ def landing():
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if "user_id" in session:
-        return redirect(url_for("landing"))
+        return redirect(url_for("profile"))
 
     if request.method == "GET":
         return render_template("register.html")
@@ -77,7 +118,7 @@ def register():
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if "user_id" in session:
-        return redirect(url_for("landing"))
+        return redirect(url_for("profile"))
 
     if request.method == "GET":
         return render_template("login.html")
@@ -94,7 +135,7 @@ def login():
     session.clear()
     session["user_id"] = user["id"]
     session["user_name"] = user["name"]
-    return redirect(url_for("landing"))
+    return redirect(url_for("profile"))
 
 
 @app.route("/logout")
@@ -103,6 +144,34 @@ def logout():
     session.clear()
     flash("You have been signed out.", "success")
     return redirect(url_for("login"))
+
+
+@app.route("/profile")
+def profile():
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+
+    account = get_user_by_id(session["user_id"])
+    if account is None:
+        # Clear first, or /login would redirect straight back here.
+        session.clear()
+        return redirect(url_for("login"))
+
+    user = {
+        "name": account["name"],
+        "initials": get_initials(account["name"]),
+        "email": account["email"],
+        "member_since": format_member_since(account["created_at"]),
+    }
+    transactions = get_expenses_by_user(account["id"])
+    categories = get_category_totals(account["id"])
+    return render_template(
+        "profile.html",
+        user=user,
+        stats=build_stats(transactions, categories),
+        transactions=transactions,
+        categories=categories,
+    )
 
 
 @app.route("/terms")
@@ -118,11 +187,6 @@ def privacy():
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/profile")
-def profile():
-    return "Profile page — coming in Step 4"
-
 
 @app.route("/expenses/add")
 def add_expense():
