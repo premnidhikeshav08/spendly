@@ -20,7 +20,9 @@
             on budget — without the spreadsheet hassle.
         </p>
         <div class="hero-actions">
+            {% if not session.user_id %}
             <a href="{{ url_for('register') }}" class="btn-primary">Create free account</a>
+            {% endif %}
             <a href="#" class="btn-ghost" id="open-modal">See how it works</a>
         </div>
     </div>
@@ -90,6 +92,7 @@
     </div>
 </section>
 
+{% if not session.user_id %}
 <section class="cta-section">
     <div class="cta-inner">
         <h2 class="cta-title">Ready to take control?</h2>
@@ -97,6 +100,7 @@
         <a href="{{ url_for('register') }}" class="btn-primary">Create free account</a>
     </div>
 </section>
+{% endif %}
 
 <!-- Video Modal -->
 <div id="video-modal" class="modal-overlay" aria-hidden="true">
